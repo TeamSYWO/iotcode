@@ -7,18 +7,20 @@ FREQ_MHZ = 868.0
 MY_ID = 1             # serveren
 BROADCAST = 255       # alle armbånd
 ALARM_INTERVAL = 1000 # ms mellem hver ALARM
+HOJTALER_ID = 20      # højttaler/sensor-enheden (hojtaler_pir.py)
 
 # --- Hardware ---
 spi = SPI(2, baudrate=1000000, polarity=0, phase=0,
           sck=Pin(18), mosi=Pin(23), miso=Pin(19))
 cs = Pin(5, Pin.OUT, value=1)
 rst = Pin(14, Pin.OUT, value=1)
-button = Pin(4, Pin.IN, Pin.PULL_UP)  # test-knap (erstat med din rigtige trigger)
 
 radio = micropython_rfm9x.RFM9x(spi, cs, rst, FREQ_MHZ)
 radio.node = MY_ID
 radio.enable_crc = True
 radio.ack_wait = 300
+radio.destination = HOJTALER_ID  # send_with_ack() går til højttaleren (broadcasts angiver selv 255)
+radio.ack_retries = 3            # højst ca. 2 sek. hvis højttaleren ikke svarer
 radio.listen()
 
 alarm_active = False
@@ -36,31 +38,43 @@ def stop_all_wristbands():
         sleep(0.2)
 
 
-def check_for_cancel():
-    """Returnerer True, hvis et armbånd har annulleret alarmen."""
+def notify_hojtaler():
+    # Kvitteres, så den gentages hvis den ikke når frem
+    if radio.send_with_ack(b"CANCELLED"):
+        print("Højttaler underrettet")
+    else:
+        print("Ingen ACK fra højttaler")
+
+
+def check_radio():
+    """Læser og kvitterer en indkommende pakke. Returnerer pakken (eller None)."""
     if not radio.rx_done():
-        return False
-    packet = radio.receive(with_ack=True, timeout=0)
-    if packet and packet.startswith(b"CANCEL"):
-        print("Annulleret af:", packet.decode())
-        return True
-    return False
+        return None
+    return radio.receive(with_ack=True, timeout=0)
 
 
 print("Server klar.")
 
 while True:
-    cancelled = check_for_cancel()   # always read + ACK, even with no alarm
+    packet = check_radio()   # altid læs + kvittér, også uden aktiv alarm
+    fald = packet is not None and packet.startswith(b"FALD")
+    cancelled = packet is not None and packet.startswith(b"CANCEL")
+    if cancelled:
+        print("Annulleret af:", packet.decode())
 
-    if not button.value() and not alarm_active:
-        print("Alarm startet")
+    # Start alarm når højttaler/sensor-enheden sender FALD
+    if fald and not alarm_active:
+        print("FALD modtaget - alarm startet")
         alarm_active = True
         send_alarm()
         last_alarm = ticks_ms()
     elif alarm_active:
+        # Stop alarm
         if cancelled:
             alarm_active = False
             stop_all_wristbands()
+            notify_hojtaler()
+        # Gentag alarm hvert sekund
         elif ticks_diff(ticks_ms(), last_alarm) >= ALARM_INTERVAL:
             send_alarm()
             last_alarm = ticks_ms()
