@@ -30,22 +30,32 @@ def handle_interrupt(pin):
 
 pir.irq(trigger=Pin.IRQ_RISING, handler=handle_interrupt)
 
+
 while True:
     # Bevægelse
     if motion:
-        print("Bevaegelse!")
-        e.send(peer, "Bevaegelse registreret")
+        print("movement!")
+        try:
+            e.send(peer, "movement")
+        except OSError:
+            print("busy")
         led.value(1)
         sleep(1)
         led.value(0)
-        e.send(peer, "Bevaegelse stoppet")
+        try:
+            e.send(peer, "no movement")
+        except OSError:
+            print("busy2")
         motion = False
 
     # Lyd
     værdi = mic.read()
     if værdi > TÆRSKEL:
-        print("Lyd!", værdi)
-        e.send(peer, "Lyd registreret")
+        print("noise", værdi)
+        try:
+            e.send(peer, "noise")
+        except OSError:
+            print("busy3")
         sleep(1)
 
     sleep(0.1)
