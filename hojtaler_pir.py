@@ -13,6 +13,8 @@ sidste_bevaegelse = None
 sidste_lyd = None
 sidste_fsr = None
 knap_trykket = False
+sidste_fald = Non
+sidste_stod = None
 
 def inden_for_vindue(t):
     return t is not None and ticks_diff(ticks_ms(), t) < VINDUE_MS
@@ -56,28 +58,38 @@ e = espnow.ESPNow()
 e.active(True)
 
 def espnow_loop():
-    global sidste_bevaegelse, sidste_lyd
+    global sidste_bevaegelse, sidste_lyd, sidste_fald, sidste_stod
     while True:
         host, msg = e.recv()
         if msg:
-            tekst = msg.decode()
+            tekst = msg.decode().strip()
+            print("modtaget", tekst,)
             if tekst == "movement":
                 sidste_bevaegelse = ticks_ms()
             elif tekst == "noise":
                 sidste_lyd = ticks_ms()
+            elif tekst == "fald":
+                sidste_fald = ticks_ms()
+            elif tekst == "stod":
+                sidste_stod = ticks_ms()
 
 #---------- Start alle ----------
 _thread.start_new_thread(knap_loop, ())
 _thread.start_new_thread(fsr_loop, ())
 _thread.start_new_thread(espnow_loop, ())
 
+
 #---------- Den samlede message ----------
 while True:
     bevaegelse = inden_for_vindue(sidste_bevaegelse)
     lyd = inden_for_vindue(sidste_lyd)
     tryk = inden_for_vindue(sidste_fsr)
+    fald = inden_for_vindue(sidste_fald)
+    stod = inden_for_vindue(sidste_stod)
 
-    message = "movement=%d,noise=%d,fsr=%d" % (bevaegelse, lyd, tryk)
+    message = "movement=%d,noise=%d,fsr=%d,fald=%d,stod=%d" % (bevaegelse, lyd, tryk, fald, stod)
+    sidste_fald = None
+    sidste_stod = None
     print(message)
 
-    time.sleep(1)
+    time.sleep(10)
