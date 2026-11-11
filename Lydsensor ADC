@@ -1,9 +1,0 @@
-from machine import ADC, Pin
-import time
-
-mic = ADC(Pin(34))
-mic.atten(ADC.ATTN_11DB)
-
-while True:
-    print(mic.read())   # 0-4095, hoejere = mere lyd
-    time.sleep(0.1)
