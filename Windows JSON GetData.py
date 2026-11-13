@@ -1,5 +1,6 @@
 import json
 import serial
+from datetime import datetime
 
 PORT = "COM10" #ændrer på linux
 
@@ -11,7 +12,12 @@ print("Lytter på", PORT, "... (Ctrl+C for at stoppe)")
 while True:
     line = ser.readline().decode(errors="ignore").strip()
     if line.startswith("{"):          # kun JSON-hændelser, alt andet ignoreres
-        entry = json.loads(line)
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            print("Ugyldig JSON:", line)
+            continue
+        entry["timestamp"] = datetime.now().isoformat(timespec="seconds")
         log.append(entry)
         print("Logget:", entry)
         with open("log.json", "w") as f:
