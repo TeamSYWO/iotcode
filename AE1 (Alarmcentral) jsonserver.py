@@ -59,6 +59,19 @@ def log(event, data=""):
     print(json.dumps({"event": event, "data": data}))
 
 
+def parse_status(tekst):
+    """'movement=1,noise=0,...' -> {"movement": 1, "noise": 0, ...}"""
+    data = {}
+    for del_ in tekst.split(","):
+        if "=" in del_:
+            navn, vaerdi = del_.split("=", 1)
+            try:
+                data[navn] = int(vaerdi)
+            except ValueError:
+                data[navn] = vaerdi
+    return data
+
+
 def test_log():
     """Falsk fald-forløb UDEN radio - tester at USB -> PC -> log.json virker."""
     print("TEST: sender falske hændelser...")
@@ -81,7 +94,11 @@ print("Server klar.")
 
 while True:
     packet = check_radio()   # altid læs + kvittér, også uden aktiv alarm
-    if packet is not None:
+    status = packet is not None and packet.startswith(b"STATUS:")
+    if status:
+        # Øvrige sensorhændelser fra højttaler-enheden - logges, men starter ALDRIG alarm
+        log("STATUS", parse_status(packet[7:].decode()))
+    elif packet is not None:
         log("PAKKE", packet.decode())
     fald = packet is not None and packet.startswith(b"FALD")
     cancelled = packet is not None and packet.startswith(b"CANCEL")
