@@ -26,6 +26,7 @@ radio.listen()
 
 alarm_active = False
 last_alarm = 0
+alarm_kilde = HOJTALER_ID   # id på den højttaler-enhed der startede den aktive alarm
 
 
 def send_alarm():
@@ -39,8 +40,10 @@ def stop_all_wristbands():
         sleep(0.2)
 
 
-def notify_hojtaler():
+def notify_hojtaler(enhed_id):
+    # Sendes til den højttaler-enhed der startede alarmen.
     # Kvitteres, så den gentages hvis den ikke når frem
+    radio.destination = enhed_id
     if radio.send_with_ack(b"CANCELLED"):
         print("Højttaler underrettet")
     else:
@@ -95,20 +98,25 @@ print("Server klar.")
 while True:
     packet = check_radio()   # altid læs + kvittér, også uden aktiv alarm
     status = packet is not None and packet.startswith(b"STATUS:")
-    if status:
-        # Øvrige sensorhændelser fra højttaler-enheden - logges, men starter ALDRIG alarm
-        log("STATUS", parse_status(packet[7:].decode()))
-    elif packet is not None:
-        log("PAKKE", packet.decode())
     fald = packet is not None and packet.startswith(b"FALD")
     cancelled = packet is not None and packet.startswith(b"CANCEL")
+    if status:
+        # Øvrige sensorhændelser fra højttaler-enheden - logges, men starter ALDRIG alarm
+        log("STATUS", parse_status(packet[7:].decode()))   # indeholder "id"
+    elif fald:
+        # "FALD:id=20" -> {"id": 20}
+        fald_data = parse_status(packet[5:].decode())
+        log("FALD", fald_data)
+    elif packet is not None:
+        log("PAKKE", packet.decode())
     if cancelled:
         print("Annulleret af:", packet.decode())
 
     # Start alarm når højttaler/sensor-enheden sender FALD
     if fald and not alarm_active:
-        print("FALD modtaget - alarm startet")
-        log("ALARM_START")
+        alarm_kilde = fald_data.get("id", HOJTALER_ID)   # hvilket sæt alarmen kommer fra
+        print("FALD modtaget fra enhed", alarm_kilde, "- alarm startet")
+        log("ALARM_START", {"id": alarm_kilde})
         alarm_active = True
         send_alarm()
         last_alarm = ticks_ms()
@@ -116,9 +124,9 @@ while True:
         # Stop alarm
         if cancelled:
             alarm_active = False
-            log("ALARM_STOP", packet.decode())
+            log("ALARM_STOP", {"id": alarm_kilde, "annulleret_af": packet.decode()})
             stop_all_wristbands()
-            notify_hojtaler()
+            notify_hojtaler(alarm_kilde)
         # Gentag alarm hvert sekund
         elif ticks_diff(ticks_ms(), last_alarm) >= ALARM_INTERVAL:
             send_alarm()

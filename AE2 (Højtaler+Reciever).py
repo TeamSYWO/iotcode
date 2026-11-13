@@ -11,7 +11,8 @@ FSR_TAERSKEL = 500     # over denne værdi regnes som tryk (tilpas selv)
 
 #---Indstillinger for LoRa ---------------------------------------------
 FREQ_MHZ = 868.0
-MY_ID = 20             # denne enhed (må ikke være 1 = server eller 10-14 = armbånd)
+MY_ID = 20             # denne enhed - SKAL være unik for hvert sæt (må ikke være 1 = server eller 10-14 = armbånd)
+                       # Sendes med i alle pakker, så serveren kan se hvor data kommer fra
 SERVER_ID = 1          # serveren
 FALD_PAUSE_MS = 10000  # mindste tid mellem to LoRa-triggere (ekstra "fald" ignoreres)
 
@@ -118,7 +119,7 @@ def lora_loop():
                 # Gentages indtil serveren kvitterer - eller FSR bliver aktiv
                 leveret = False
                 while not fsr_aktiv:
-                    if radio.send_with_ack(b"FALD"):
+                    if radio.send_with_ack(("FALD:id=%d" % MY_ID).encode()):
                         leveret = True
                         break
                     print("Ingen ACK, prøver igen...")
@@ -153,7 +154,7 @@ while True:
     fald = inden_for_vindue(sidste_fald)
     stod = inden_for_vindue(sidste_stod)
 
-    message = "movement=%d,noise=%d,fsr=%d,fald=%d,stod=%d" % (bevaegelse, lyd, tryk, fald, stod)
+    message = "id=%d,movement=%d,noise=%d,fsr=%d,fald=%d,stod=%d" % (MY_ID, bevaegelse, lyd, tryk, fald, stod)
     sidste_fald = None
     sidste_stod = None
     print(message)
