@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altiden Plejecenter</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h6v-6h2v6h6v-8h3z" fill="currentColor"/><path d="M11 9h2v2h2v2h-2v2h-2v-2H9v-2h2z" fill="#0f766e"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Altiden Plejecenter</div>
+        <div class="brand-sub">Værelses- og Tryghedsoversigt</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-red" id="simulate">⚠ Simulér Faldalarm</button>
+      <button class="btn btn-dark" id="sound">🔇 Lyd Fra</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="banner" id="banner" hidden>
+    <div>
+      <div class="banner-title">🔔 ADVARSEL: Aktiv Faldalarm registreret!</div>
+      <div class="banner-sub" id="banner-sub"></div>
+    </div>
+    <button class="btn btn-white" id="show-alarms">Vis Alarmer Nu</button>
+  </div>
+
+  <div class="error" id="error" hidden>Kan ikke hente data fra serveren - viser senest kendte status.</div>
+
+  <section class="stats">
+    <div class="stat"><div><div class="stat-label">Samlet antal værelser</div><div class="stat-num" id="n-total">–</div></div><div class="stat-icon blue"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z"/></svg></div></div>
+    <div class="stat stat-alarm"><div><div class="stat-label">Aktive alarmer</div><div class="stat-num red" id="n-alarm">–</div></div><div class="stat-icon red">⚠</div></div>
+    <div class="stat"><div><div class="stat-label">På værelset</div><div class="stat-num green" id="n-inde">–</div></div><div class="stat-icon green">✔</div></div>
+    <div class="stat"><div><div class="stat-label">Ude af værelset</div><div class="stat-num amber" id="n-ude">–</div></div><div class="stat-icon amber">✖</div></div>
+  </section>
+
+  <section class="panel filters">
+    <span class="muted">Filtrér:</span>
+    <button class="chip active" data-filter="all">Alle Værelser (<span id="c-all">0</span>)</button>
+    <button class="chip" data-filter="alarm"><i class="dot red"></i>Kun Alarmer (<span id="c-alarm">0</span>)</button>
+    <button class="chip" data-filter="ude"><i class="dot amber"></i>Ude af værelset (<span id="c-ude">0</span>)</button>
+    <button class="chip" data-filter="inde"><i class="dot green"></i>På værelset (<span id="c-inde">0</span>)</button>
+    <select id="floor"><option value="">Alle Etager</option></select>
+  </section>
+
+  <section class="grid" id="grid"></section>
+
+  <section class="panel export">
+    <div>
+      <div class="export-title">Faldlog</div>
+      <div class="muted">Hent alle faldalarmer i perioden som CSV (åbner i Excel).</div>
+    </div>
+    <form action="{{ url_for('export_falls') }}" method="get" class="export-form">
+      <label>Fra <input type="date" name="from" id="from"></label>
+      <label>Til <input type="date" name="to" id="to"></label>
+      <button class="btn btn-dark" type="submit">⬇ Download CSV</button>
+    </form>
+  </section>
+
+  <p class="footnote muted">"På værelset" = bevægelse eller lyd inden for de sidste {{ presence_minutes }} min. Opdateres automatisk hvert 3. sekund.</p>
+</main>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
