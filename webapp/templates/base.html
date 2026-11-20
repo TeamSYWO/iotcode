@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block head %}{% endblock %}
+  <title>Altiden Plejecenter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div>
+      <div class="brand-name">Altiden Plejecenter</div>
+      <div class="brand-sub">Værelses- og Tryghedsoversigt</div>
+    </div>
+    <nav>
+      <a class="btn" href="{{ url_for('index') }}">Oversigt</a>
+      <a class="btn" href="{{ url_for('fall_log') }}">Faldlog</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  {% block content %}{% endblock %}
+</main>
+
+</body>
+</html>

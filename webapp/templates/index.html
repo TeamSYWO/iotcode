@@ -1,76 +1,95 @@
-<!doctype html>
-<html lang="da">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Altiden Plejecenter</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
 
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <div class="brand">
-      <div class="logo">
-        <svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h6v-6h2v6h6v-8h3z" fill="currentColor"/><path d="M11 9h2v2h2v2h-2v2h-2v-2H9v-2h2z" fill="#0f766e"/></svg>
-      </div>
-      <div>
-        <div class="brand-name">Altiden Plejecenter</div>
-        <div class="brand-sub">Værelses- og Tryghedsoversigt</div>
-      </div>
-    </div>
-    <div class="top-actions">
-      <button class="btn btn-red" id="simulate">⚠ Simulér Faldalarm</button>
-      <button class="btn btn-dark" id="sound">🔇 Lyd Fra</button>
-    </div>
-  </div>
-</header>
+{% block head %}
+  <!-- Browseren genindlæser selv siden, så den altid viser den nyeste status -->
+  <meta http-equiv="refresh" content="{{ refresh_seconds }}">
+{% endblock %}
 
-<main class="wrap">
+{% block content %}
 
-  <div class="banner" id="banner" hidden>
+  {% if alarms %}
+  <div class="banner">
     <div>
-      <div class="banner-title">🔔 ADVARSEL: Aktiv Faldalarm registreret!</div>
-      <div class="banner-sub" id="banner-sub"></div>
+      <div class="banner-title">ADVARSEL: Aktiv faldalarm registreret!</div>
+      <div>
+        Udløst på:
+        {% for r in alarms %}
+          Værelse {{ r.room }} ({{ r.resident }}){% if not loop.last %}, {% endif %}
+        {% endfor %}
+      </div>
     </div>
-    <button class="btn btn-white" id="show-alarms">Vis Alarmer Nu</button>
+    <a class="btn btn-white" href="{{ url_for('index', status='alarm') }}">Vis alarmer nu</a>
   </div>
-
-  <div class="error" id="error" hidden>Kan ikke hente data fra serveren - viser senest kendte status.</div>
+  {% endif %}
 
   <section class="stats">
-    <div class="stat"><div><div class="stat-label">Samlet antal værelser</div><div class="stat-num" id="n-total">–</div></div><div class="stat-icon blue"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z"/></svg></div></div>
-    <div class="stat stat-alarm"><div><div class="stat-label">Aktive alarmer</div><div class="stat-num red" id="n-alarm">–</div></div><div class="stat-icon red">⚠</div></div>
-    <div class="stat"><div><div class="stat-label">På værelset</div><div class="stat-num green" id="n-inde">–</div></div><div class="stat-icon green">✔</div></div>
-    <div class="stat"><div><div class="stat-label">Ude af værelset</div><div class="stat-num amber" id="n-ude">–</div></div><div class="stat-icon amber">✖</div></div>
-  </section>
-
-  <section class="panel filters">
-    <span class="muted">Filtrér:</span>
-    <button class="chip active" data-filter="all">Alle Værelser (<span id="c-all">0</span>)</button>
-    <button class="chip" data-filter="alarm"><i class="dot red"></i>Kun Alarmer (<span id="c-alarm">0</span>)</button>
-    <button class="chip" data-filter="ude"><i class="dot amber"></i>Ude af værelset (<span id="c-ude">0</span>)</button>
-    <button class="chip" data-filter="inde"><i class="dot green"></i>På værelset (<span id="c-inde">0</span>)</button>
-    <select id="floor"><option value="">Alle Etager</option></select>
-  </section>
-
-  <section class="grid" id="grid"></section>
-
-  <section class="panel export">
-    <div>
-      <div class="export-title">Faldlog</div>
-      <div class="muted">Hent alle faldalarmer i perioden som CSV (åbner i Excel).</div>
+    <div class="stat">
+      <div class="stat-label">Samlet antal værelser</div>
+      <div class="stat-num">{{ counts.total }}</div>
     </div>
-    <form action="{{ url_for('export_falls') }}" method="get" class="export-form">
-      <label>Fra <input type="date" name="from" id="from"></label>
-      <label>Til <input type="date" name="to" id="to"></label>
-      <button class="btn btn-dark" type="submit">⬇ Download CSV</button>
-    </form>
+    <div class="stat {% if counts.alarm %}stat-alarm{% endif %}">
+      <div class="stat-label">Aktive alarmer</div>
+      <div class="stat-num red">{{ counts.alarm }}</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">På værelset</div>
+      <div class="stat-num green">{{ counts.inde }}</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Ude af værelset</div>
+      <div class="stat-num amber">{{ counts.ude }}</div>
+    </div>
   </section>
 
-  <p class="footnote muted">"På værelset" = bevægelse eller lyd inden for de sidste {{ presence_minutes }} min. Opdateres automatisk hvert 3. sekund.</p>
-</main>
+  <!-- Filtrene er almindelige links, fx /?status=alarm&floor=Stuen -->
+  <section class="panel filters">
+    <span class="muted">Status:</span>
+    <a class="chip {% if status_filter == '' %}active{% endif %}"
+       href="{{ url_for('index', floor=floor_filter) }}">Alle ({{ counts.total }})</a>
+    <a class="chip {% if status_filter == 'alarm' %}active{% endif %}"
+       href="{{ url_for('index', status='alarm', floor=floor_filter) }}">Kun alarmer ({{ counts.alarm }})</a>
+    <a class="chip {% if status_filter == 'ude' %}active{% endif %}"
+       href="{{ url_for('index', status='ude', floor=floor_filter) }}">Ude af værelset ({{ counts.ude }})</a>
+    <a class="chip {% if status_filter == 'inde' %}active{% endif %}"
+       href="{{ url_for('index', status='inde', floor=floor_filter) }}">På værelset ({{ counts.inde }})</a>
 
-<script src="{{ url_for('static', filename='app.js') }}"></script>
-</body>
-</html>
+    <span class="muted spacer">Etage:</span>
+    <a class="chip {% if floor_filter == '' %}active{% endif %}"
+       href="{{ url_for('index', status=status_filter) }}">Alle</a>
+    {% for f in floors %}
+      <a class="chip {% if floor_filter == f %}active{% endif %}"
+         href="{{ url_for('index', status=status_filter, floor=f) }}">{{ f }}</a>
+    {% endfor %}
+  </section>
+
+  <section class="grid">
+    {% for r in rooms %}
+      <article class="card {{ r.status }}">
+        <div class="card-head">
+          <div>
+            <div class="card-label">Værelse</div>
+            <div class="card-room">{{ r.room }}</div>
+          </div>
+          {% if r.status == 'alarm' %}
+            <span class="badge alarm">FALDALARM!</span>
+          {% elif r.status == 'inde' %}
+            <span class="badge inde">På værelset</span>
+          {% else %}
+            <span class="badge ude">Ude af værelset</span>
+          {% endif %}
+        </div>
+        <div class="resident">{{ r.resident }}</div>
+        <div class="muted small">Etage: {{ r.floor }}</div>
+        <div class="card-foot">{{ r.when }}</div>
+      </article>
+    {% else %}
+      <p class="muted">Ingen værelser matcher filteret.</p>
+    {% endfor %}
+  </section>
+
+  <p class="muted small">
+    "På værelset" = bevægelse eller lyd inden for de sidste {{ presence_minutes }} min.
+    Siden opdaterer sig selv hvert {{ refresh_seconds }}. sekund.
+  </p>
+
+{% endblock %}

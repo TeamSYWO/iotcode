@@ -1,5 +1,7 @@
 """Altiden Plejecenter - værelses- og tryghedsoversigt (Flask).
 
+Siderne bygges færdige i Python og sendes som ren HTML (ingen JavaScript).
+
 Start (udvikling):   python app.py
 Start (Ubuntu):      gunicorn -w 2 -b 0.0.0.0:5000 app:app
 Start (Windows):     waitress-serve --listen=0.0.0.0:5000 app:app
@@ -19,136 +21,214 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql://dashboard:skift-mig@localhost:5432/plejecenter"
 )
-# Bevægelse/lyd inden for så mange minutter => "På værelset"
-PRESENCE_MINUTES = int(os.environ.get("PRESENCE_MINUTES", "30"))
+# Bevægelse eller lyd inden for så mange minutter => "På værelset"
+PRESENCE_MINUTES = 30
+# Oversigten genindlæser sig selv så mange sekunder
+REFRESH_SECONDS = 10
 
 app = Flask(__name__)
 
 
 def query(sql, params=None):
+    """Kører en SQL-forespørgsel og returnerer rækkerne som en liste af dicts."""
     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
         return conn.execute(sql, params).fetchall()
 
 
-# ---------- Værelsesstatus ----------
+def time_ago(ts):
+    """Gør et tidspunkt til tekst som 'For 5 min siden'."""
+    if ts is None:
+        return "Ingen aktivitet"
+    minutes = int((datetime.now().astimezone() - ts).total_seconds() // 60)
+    if minutes < 1:
+        return "Lige nu"
+    if minutes < 60:
+        return f"For {minutes} min siden"
+    hours = minutes // 60
+    if hours < 24:
+        return f"For {hours} time siden" if hours == 1 else f"For {hours} timer siden"
+    days = hours // 24
+    return f"For {days} dag siden" if days == 1 else f"For {days} dage siden"
+
+
+# ---------- Oversigt over værelser ----------
+
+# For hvert værelse: seneste bevægelse/lyd, seneste alarmstart og seneste alarmstop.
 ROOMS_SQL = """
-SELECT r.room_number, r.resident_name, r.floor, r.device_id,
-       -- seneste hændelse af enhver art
-       (SELECT max(ts) FROM events e WHERE e.device_id = r.device_id) AS last_seen,
-       -- seneste bevægelse eller lyd
-       (SELECT max(ts) FROM events e
+SELECT r.room_number, r.resident_name, r.floor,
+       (SELECT max(e.ts) FROM events e
          WHERE e.device_id = r.device_id AND e.event = 'STATUS'
-           AND ((e.data->>'movement') = '1' OR (e.data->>'noise') = '1')) AS last_activity,
-       -- aktiv alarm = seneste ALARM_START/ALARM_STOP er en START
-       a.event = 'ALARM_START' AS alarm_active,
-       CASE WHEN a.event = 'ALARM_START' THEN a.ts END AS alarm_since
+           AND (e.data->>'movement' = '1' OR e.data->>'noise' = '1')) AS last_activity,
+       (SELECT max(e.ts) FROM events e
+         WHERE e.device_id = r.device_id AND e.event = 'ALARM_START') AS last_alarm_start,
+       (SELECT max(e.ts) FROM events e
+         WHERE e.device_id = r.device_id AND e.event = 'ALARM_STOP') AS last_alarm_stop
 FROM rooms r
-LEFT JOIN LATERAL (
-    SELECT event, ts FROM events e
-    WHERE e.device_id = r.device_id AND e.event IN ('ALARM_START', 'ALARM_STOP')
-    ORDER BY ts DESC LIMIT 1
-) a ON true
 ORDER BY r.room_number
 """
 
 
-def room_status():
-    now = datetime.now().astimezone()
-    cutoff = now - timedelta(minutes=PRESENCE_MINUTES)
+def get_rooms():
+    """Henter alle værelser og regner deres status ud: 'alarm', 'inde' eller 'ude'."""
+    cutoff = datetime.now().astimezone() - timedelta(minutes=PRESENCE_MINUTES)
     rooms = []
     for r in query(ROOMS_SQL):
-        if r["alarm_active"]:
+        start = r["last_alarm_start"]
+        stop = r["last_alarm_stop"]
+        activity = r["last_activity"]
+
+        # Aktiv alarm: der er startet en alarm, og den er ikke stoppet bagefter
+        if start is not None and (stop is None or start > stop):
             status = "alarm"
-        elif r["last_activity"] and r["last_activity"] >= cutoff:
+            when = time_ago(start) + " (Fald registreret)"
+        elif activity is not None and activity >= cutoff:
             status = "inde"
+            when = time_ago(activity)
         else:
             status = "ude"
-        stamp = r["alarm_since"] if status == "alarm" else (r["last_activity"] or r["last_seen"])
+            when = time_ago(activity)
+
         rooms.append({
             "room": r["room_number"],
             "resident": r["resident_name"],
             "floor": r["floor"],
             "status": status,
-            "since": stamp.isoformat() if stamp else None,
+            "when": when,
         })
     return rooms
 
 
 @app.route("/")
 def index():
-    return render_template("index.html", presence_minutes=PRESENCE_MINUTES)
+    # Filtre kommer fra adressen, fx /?status=alarm&floor=Stuen
+    status_filter = request.args.get("status", "")
+    floor_filter = request.args.get("floor", "")
+
+    all_rooms = get_rooms()
+    floors = sorted({r["floor"] for r in all_rooms})
+
+    # Først etage-filter, så tælles der, og til sidst status-filter
+    rooms = [r for r in all_rooms if floor_filter == "" or r["floor"] == floor_filter]
+    counts = {
+        "total": len(rooms),
+        "alarm": len([r for r in rooms if r["status"] == "alarm"]),
+        "inde": len([r for r in rooms if r["status"] == "inde"]),
+        "ude": len([r for r in rooms if r["status"] == "ude"]),
+    }
+    if status_filter != "":
+        rooms = [r for r in rooms if r["status"] == status_filter]
+
+    # Alarmer vises først
+    rooms.sort(key=lambda r: r["status"] != "alarm")
+
+    # Banneret viser alle aktive alarmer, uanset filter
+    alarms = [r for r in all_rooms if r["status"] == "alarm"]
+
+    return render_template(
+        "index.html",
+        rooms=rooms, alarms=alarms, counts=counts, floors=floors,
+        status_filter=status_filter, floor_filter=floor_filter,
+        presence_minutes=PRESENCE_MINUTES, refresh_seconds=REFRESH_SECONDS,
+    )
 
 
 @app.route("/api/rooms")
 def api_rooms():
-    return jsonify(rooms=room_status(), server_time=datetime.now().astimezone().isoformat())
+    """Samme data som JSON, til andre programmer (fx et Python-script med requests)."""
+    return jsonify(rooms=get_rooms())
 
 
-# ---------- Faldlog som CSV ----------
+# ---------- Faldlog ----------
+
+# Hver ALARM_START er et fald. Alarmen stoppes af den første ALARM_STOP bagefter
+# fra samme enhed.
 FALLS_SQL = """
 SELECT r.room_number, r.resident_name, r.floor,
-       s.ts AS started, stop.ts AS stopped,
-       stop.data->>'annulleret_af' AS cancelled_by
+       s.ts AS started,
+       (SELECT e.ts FROM events e
+         WHERE e.event = 'ALARM_STOP' AND e.device_id = s.device_id AND e.ts >= s.ts
+         ORDER BY e.ts LIMIT 1) AS stopped,
+       (SELECT e.data->>'annulleret_af' FROM events e
+         WHERE e.event = 'ALARM_STOP' AND e.device_id = s.device_id AND e.ts >= s.ts
+         ORDER BY e.ts LIMIT 1) AS cancelled_by
 FROM events s
 JOIN rooms r ON r.device_id = s.device_id
-LEFT JOIN LATERAL (
-    SELECT ts, data FROM events e
-    WHERE e.event = 'ALARM_STOP' AND e.device_id = s.device_id AND e.ts >= s.ts
-    ORDER BY ts LIMIT 1
-) stop ON true
 WHERE s.event = 'ALARM_START' AND s.ts >= %s AND s.ts < %s
-ORDER BY s.ts
+ORDER BY s.ts DESC
 """
 
 
-def parse_day(value, default):
-    if not value:
-        return default
+def get_falls(first_day, last_day):
+    """Henter alle fald fra og med first_day til og med last_day."""
+    tz = datetime.now().astimezone().tzinfo
+    start = datetime.combine(first_day, time.min, tz)
+    end = datetime.combine(last_day + timedelta(days=1), time.min, tz)
+
+    falls = []
+    for f in query(FALLS_SQL, (start, end)):
+        started = f["started"].astimezone(tz)
+        stopped = f["stopped"]
+        if stopped is None:
+            stopped_text = "Stadig aktiv"
+            minutes_text = ""
+        else:
+            stopped = stopped.astimezone(tz)
+            stopped_text = stopped.strftime("%Y-%m-%d %H:%M:%S")
+            minutes = (stopped - started).total_seconds() / 60
+            minutes_text = f"{minutes:.1f}".replace(".", ",")  # dansk komma
+
+        # "CANCEL:10" -> "Armbånd 10"
+        cancelled_by = f["cancelled_by"] or ""
+        if cancelled_by.startswith("CANCEL:"):
+            cancelled_by = "Armbånd " + cancelled_by[len("CANCEL:"):]
+
+        falls.append({
+            "room": f["room_number"],
+            "resident": f["resident_name"],
+            "floor": f["floor"],
+            "started": started.strftime("%Y-%m-%d %H:%M:%S"),
+            "stopped": stopped_text,
+            "minutes": minutes_text,
+            "cancelled_by": cancelled_by,
+        })
+    return falls
+
+
+def read_dates():
+    """Læser ?from=...&to=... fra adressen. Standard er de sidste 30 dage."""
+    today = date.today()
     try:
-        return date.fromisoformat(value)
+        first = date.fromisoformat(request.args.get("from") or str(today - timedelta(days=30)))
+        last = date.fromisoformat(request.args.get("to") or str(today))
     except ValueError:
         abort(400, "Ugyldig dato - brug formatet ÅÅÅÅ-MM-DD")
+    return first, last
 
 
-def wristband(cancelled_by):
-    # "CANCEL:10" -> "Armbånd 10"
-    if cancelled_by and ":" in cancelled_by:
-        return "Armbånd " + cancelled_by.split(":", 1)[1]
-    return cancelled_by or ""
+@app.route("/faldlog")
+def fall_log():
+    first, last = read_dates()
+    return render_template("faldlog.html", falls=get_falls(first, last), first=first, last=last)
 
 
-@app.route("/export/falls.csv")
-def export_falls():
-    today = date.today()
-    first = parse_day(request.args.get("from"), today - timedelta(days=30))
-    last = parse_day(request.args.get("to"), today)
-    tz = datetime.now().astimezone().tzinfo
-    start = datetime.combine(first, time.min, tz)
-    end = datetime.combine(last + timedelta(days=1), time.min, tz)  # "til" er inklusiv
+@app.route("/faldlog.csv")
+def fall_log_csv():
+    first, last = read_dates()
 
-    buf = io.StringIO()
-    buf.write("﻿")  # BOM, så Excel viser æ/ø/å korrekt
-    w = csv.writer(buf, delimiter=";")  # semikolon = dansk Excel
-    w.writerow(["Værelse", "Beboer", "Etage", "Fald registreret", "Alarm stoppet",
-                "Responstid (min)", "Annulleret af"])
-    for f in query(FALLS_SQL, (start, end)):
-        started, stopped = f["started"].astimezone(tz), f["stopped"]
-        if stopped:
-            stopped = stopped.astimezone(tz)
-            minutes = f"{(stopped - started).total_seconds() / 60:.1f}".replace(".", ",")
-        w.writerow([
-            f["room_number"], f["resident_name"], f["floor"],
-            started.strftime("%Y-%m-%d %H:%M:%S"),
-            stopped.strftime("%Y-%m-%d %H:%M:%S") if stopped else "Stadig aktiv",
-            minutes if stopped else "",
-            wristband(f["cancelled_by"]),
-        ])
+    output = io.StringIO()
+    output.write("﻿")  # BOM, så Excel viser æ/ø/å korrekt
+    writer = csv.writer(output, delimiter=";")  # semikolon = dansk Excel
+    writer.writerow(["Værelse", "Beboer", "Etage", "Fald registreret", "Alarm stoppet",
+                     "Responstid (min)", "Annulleret af"])
+    for f in get_falls(first, last):
+        writer.writerow([f["room"], f["resident"], f["floor"], f["started"],
+                         f["stopped"], f["minutes"], f["cancelled_by"]])
 
     filename = f"faldlog_{first}_{last}.csv"
-    return Response(buf.getvalue(), content_type="text/csv; charset=utf-8",
+    return Response(output.getvalue(), content_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 if __name__ == "__main__":
     # Kun til udvikling. Brug gunicorn/waitress i drift (se toppen af filen).
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=5000)

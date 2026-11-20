@@ -8,7 +8,9 @@ ESP32 alarmcentral ──USB──► serial_to_db.py ──► PostgreSQL ◄�
 |---|---|
 | `schema.sql` | Tabellerne `rooms` (værelse ↔ sensorsæt-id) og `events` (alle JSON-hændelser) |
 | `serial_to_db.py` | Som `Ubuntu JSON GetData.py`, men gemmer i databasen |
-| `app.py` | Web-appen: `/` dashboard, `/api/rooms` JSON, `/export/falls.csv` faldlog |
+| `app.py` | Web-appen: `/` oversigt, `/faldlog` faldlog, `/faldlog.csv` download, `/api/rooms` JSON |
+| `templates/` | HTML-skabeloner (Jinja). `base.html` er topbjælken, de andre sider bygger videre på den |
+| `static/style.css` | Udseendet. Der er ingen JavaScript - siderne bygges færdige i Python |
 | `seed_demo.py` | Demo-data (12 værelser fra skitsen). Kun til test |
 
 ## Opsætning (Ubuntu)
@@ -43,9 +45,16 @@ sudo ufw allow from 192.168.0.0/16 to any port 5000   # kun LAN
 Åbn `http://<serverens-ip>:5000` fra en anden maskine på netværket.
 På Windows: `waitress-serve --listen=0.0.0.0:5000 app:app`.
 
+## Sådan virker siderne (uden JavaScript)
+
+1. Browseren beder om fx `/?status=alarm&floor=Stuen`.
+2. Flask kører `index()` i `app.py`: henter data fra PostgreSQL, filtrerer og tæller i Python.
+3. `render_template()` fylder tallene ind i `templates/index.html` og sender færdig HTML tilbage.
+4. `<meta http-equiv="refresh" content="10">` får browseren til at hente siden igen hvert 10. sekund.
+5. Filtrene er almindelige links, og faldloggen er en almindelig formular, der sender datoerne i adressen.
+
 ## Logik
 
 - **Faldalarm**: seneste `ALARM_START`/`ALARM_STOP` for sensorsættet er en `ALARM_START`.
 - **På værelset**: `STATUS` med bevægelse eller lyd inden for `PRESENCE_MINUTES` (standard 30).
 - **Faldlog (CSV)**: hver `ALARM_START` parret med næste `ALARM_STOP` → tidspunkt, responstid og hvilket armbånd der annullerede. Semikolon + BOM, så den åbner korrekt i dansk Excel.
-- **Simulér Faldalarm** er kun visuel i browseren og skriver intet i databasen.
