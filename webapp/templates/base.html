@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% block head %}{% endblock %}
   <title>Altiden Plejecenter</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <!-- CSS'en sættes direkte ind i siden, så den aldrig vises uden styling ved genindlæsning -->
+  <style>
+    {% include "style.css" %}
+  </style>
 </head>
 <body>
 
