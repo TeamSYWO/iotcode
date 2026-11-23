@@ -10,7 +10,7 @@ ESP32 alarmcentral ──USB──► serial_to_db.py ──► PostgreSQL ◄�
 | `serial_to_db.py` | Som `Ubuntu JSON GetData.py`, men gemmer i databasen |
 | `app.py` | Web-appen: `/` oversigt, `/faldlog` faldlog, `/faldlog.csv` download, `/api/rooms` JSON |
 | `templates/` | HTML-skabeloner (Jinja). `base.html` er topbjælken, de andre sider bygger videre på den |
-| `static/style.css` | Udseendet. Der er ingen JavaScript - siderne bygges færdige i Python |
+| `templates/style.css` | Udseendet. Sættes direkte ind i hver side med `{% include %}`. Der er ingen JavaScript |
 | `seed_demo.py` | Demo-data (12 værelser fra skitsen). Kun til test |
 
 ## Opsætning (Ubuntu)
@@ -52,6 +52,15 @@ På Windows: `waitress-serve --listen=0.0.0.0:5000 app:app`.
 3. `render_template()` fylder tallene ind i `templates/index.html` og sender færdig HTML tilbage.
 4. `<meta http-equiv="refresh" content="10">` får browseren til at hente siden igen hvert 10. sekund.
 5. Filtrene er almindelige links, og faldloggen er en almindelig formular, der sender datoerne i adressen.
+6. CSS'en hentes ikke som en separat fil. `base.html` indsætter `style.css` i et `<style>`-tag med
+   `{% include "style.css" %}`, så siden aldrig vises uden styling, mens den genindlæses.
+
+**VS Code:** Editoren kender ikke Jinja og viser fejl ved `{% ... %}` i HTML-filerne. Koden virker i Flask.
+Installér udvidelsen *Better Jinja* og tilføj i `.vscode/settings.json`:
+
+```json
+{ "files.associations": { "**/templates/*.html": "jinja-html" } }
+```
 
 ## Logik
 
