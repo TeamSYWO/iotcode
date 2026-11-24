@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+  <h1>Faldlog</h1>
+
+  <!-- En almindelig formular: datoerne sendes i adressen, fx /faldlog?from=2026-10-01&to=2026-10-31.
+       Knappen "Download CSV" sender den samme formular til /faldlog.csv i stedet (formaction). -->
+  <form class="panel filters" method="get" action="{{ url_for('fall_log') }}">
+    <label>Fra <input type="date" name="from" value="{{ first }}"></label>
+    <label>Til <input type="date" name="to" value="{{ last }}"></label>
+    <button class="btn btn-dark" type="submit">Vis</button>
+    <button class="btn btn-dark" type="submit" formaction="{{ url_for('fall_log_csv') }}">Download CSV</button>
+  </form>
+
+  <p class="muted">{{ falls|length }} fald fra {{ first }} til {{ last }}.</p>
+
+  <table class="panel table">
+    <tr>
+      <th>Værelse</th>
+      <th>Beboer</th>
+      <th>Etage</th>
+      <th>Fald registreret</th>
+      <th>Alarm stoppet</th>
+      <th>Responstid (min)</th>
+      <th>Annulleret af</th>
+    </tr>
+    {% for f in falls %}
+      <tr>
+        <td>{{ f.room }}</td>
+        <td>{{ f.resident }}</td>
+        <td>{{ f.floor }}</td>
+        <td>{{ f.started }}</td>
+        <td>{{ f.stopped }}</td>
+        <td>{{ f.minutes }}</td>
+        <td>{{ f.cancelled_by }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">Ingen fald i perioden.</td></tr>
+    {% endfor %}
+  </table>
+
+{% endblock %}

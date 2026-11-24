@@ -1,0 +1,91 @@
+/* ---------- Grundlæggende ---------- */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.muted { color: #64748b; }
+.small { font-size: 12px; }
+a { color: inherit; text-decoration: none; }
+h1 { font-size: 22px; margin: 24px 0 16px; }
+
+/* ---------- Topbar ---------- */
+.topbar { background: #1e293b; color: #fff; }
+.topbar-inner {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 12px; padding-top: 14px; padding-bottom: 14px;
+}
+.brand-name { font-weight: bold; font-size: 18px; }
+.brand-sub { font-size: 12px; color: #cbd5e1; }
+
+/* ---------- Knapper ---------- */
+.btn {
+  display: inline-block; border: 0; border-radius: 6px; padding: 8px 14px;
+  font: inherit; font-weight: bold; cursor: pointer;
+  background: #334155; color: #fff;
+}
+.btn:hover { background: #475569; }
+.btn-white { background: #fff; color: #b91c1c; }
+.btn-white:hover { background: #fee2e2; }
+
+/* ---------- Alarm-banner ---------- */
+.banner {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  background: #dc2626; color: #fff; border-radius: 0 0 8px 8px; padding: 16px 20px;
+}
+.banner-title { font-weight: bold; font-size: 16px; }
+
+/* ---------- Tællere ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0 20px; }
+.stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+.stat-alarm { border-color: #fca5a5; }
+.stat-label { font-size: 11px; font-weight: bold; text-transform: uppercase; color: #475569; }
+.stat-num { font-size: 26px; font-weight: bold; margin-top: 6px; }
+.red { color: #dc2626; }
+.green { color: #059669; }
+.amber { color: #d97706; }
+
+/* ---------- Paneler og filtre ---------- */
+.panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.spacer { margin-left: 16px; }
+.chip { background: #f1f5f9; border-radius: 6px; padding: 7px 12px; }
+.chip:hover { background: #e2e8f0; }
+.chip.active { background: #1e293b; color: #fff; }
+.filters input { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+
+/* ---------- Værelseskort ---------- */
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+.card.ude { background: #fefce8; border-color: #fcd34d; }
+.card.alarm { background: #fef2f2; border: 2px solid #ef4444; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.card-label { font-size: 11px; font-weight: bold; color: #64748b; text-transform: uppercase; }
+.card-room { font-size: 22px; font-weight: bold; }
+.resident { font-weight: bold; margin-top: 12px; }
+.card-foot {
+  border-top: 1px solid #e2e8f0; margin-top: 14px; padding-top: 10px;
+  font-size: 12px; color: #64748b;
+}
+.badge { font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 999px; }
+.badge.inde { background: #d1fae5; color: #047857; }
+.badge.ude { background: #fef3c7; color: #b45309; }
+.badge.alarm { background: #dc2626; color: #fff; }
+
+/* ---------- Tabel (faldlog) ---------- */
+.table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
+.table th, .table td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+.table th { font-size: 11px; text-transform: uppercase; color: #64748b; }
+
+/* ---------- Smalle skærme ---------- */
+@media (max-width: 900px) {
+  .stats, .grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .stats, .grid { grid-template-columns: 1fr; }
+  .table { display: block; overflow-x: auto; }
+}
