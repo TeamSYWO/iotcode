@@ -3,7 +3,6 @@ SERVER="backupuser@192.168.30.2"
 DEST="/srv/backup/projektteam"
 DATO=$(date +%F)
 
-# Liste over installerede programmer (bruges ved geninstallation)
 dpkg --get-selections > ~/.pakkeliste.txt
 
 rsync -avz --delete \
