@@ -3,8 +3,6 @@ SERVER="backupuser@192.168.30.2"
 DEST="/srv/backup/projektteam"
 DATO=$(date +%F)
 
-dpkg --get-selections > ~/.pakkeliste.txt
-
 rsync -avz --delete \
   --exclude='.cache/' \
   --exclude='Downloads/' \
