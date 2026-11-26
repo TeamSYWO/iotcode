@@ -1,5 +1,6 @@
 from machine import SPI, Pin, I2C
 from time import sleep, ticks_ms
+import os
 import micropython_rfm9x
 from neopixel import NeoPixel
 
@@ -22,6 +23,10 @@ radio.node = MY_ID
 radio.destination = SERVER_ID   # cancel messages go to the server
 radio.enable_crc = True         # must match the server
 radio.ack_wait = 300
+# Random start for the packet number. The server remembers the last number it got from us,
+# and after a restart we would otherwise start from 1 again. A repeated send with an "old"
+# number is then thrown away by the server as a duplicate (but still ACKed!).
+radio.sequence_number = os.urandom(1)[0]
 radio.listen()
 
 #INA konfiguration
@@ -97,10 +102,13 @@ while True:
         print("Button pressed! Cancelling alarm...")
         alarm = False        # silence immediately, then make sure the server gets it
         buzzer.value(0)
-        # Retried until the server ACKs. (Stops here if the server is unreachable.)
-        while not radio.send_with_ack(("CANCEL:%d" % MY_ID).encode()):
-            print("No ACK, retrying...")
-        print("Cancel delivered")
+        # Tried up to 5 times (about 4 sec.). If the server never answers we do NOT
+        # get stuck here: the server keeps sending ALARM, so the buzzer starts again
+        # and the button can simply be pressed once more.
+        if radio.send_with_ack(("CANCEL:%d" % MY_ID).encode()):
+            print("Cancel delivered")
+        else:
+            print("No ACK - alarm will start again, press the button again")
         # Wait for button release (debounce)
         while not button.value():
             sleep(0.01)

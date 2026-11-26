@@ -1,6 +1,7 @@
 from machine import Pin, ADC, SPI
 from time import sleep_ms, ticks_ms, ticks_diff
 import time
+import os
 import _thread
 import network
 import espnow
@@ -92,6 +93,10 @@ radio.destination = SERVER_ID   # triggeren går til serveren
 radio.enable_crc = True         # skal passe til serveren
 radio.ack_wait = 300
 radio.ack_retries = 2           # højst ca. 1,5 sek. pr. besked, så radioen hurtigt er fri til at kvittere
+# Tilfældigt startnummer for pakkerne. Serveren husker det sidste nummer fra os, og efter
+# en genstart ville vi ellers starte forfra på 1. Et gensendt FALD med et "gammelt" nummer
+# bliver så smidt væk af serveren som en dublet (men kvitteres alligevel!).
+radio.sequence_number = os.urandom(1)[0]
 radio.listen()                  # lyt efter beskeder fra serveren
 
 ALARM_TIMEOUT_MS = 3000         # serveren sender ALARM hvert sekund; hørt inden for 3 sek. = alarm aktiv
