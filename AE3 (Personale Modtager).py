@@ -57,21 +57,20 @@ def procent(v):
     return max(0, min(100, p))   # hold mellem 0 og 100
 
 #NeoPixel batteri visning
-def neopixel_visning():
-    if procent(v) > 70:
-        np[0] = (0,10,0)
-        np.write()
-    elif procent(v) < 70 and procent(v) > 40:
-        np[0] = (5,5,0)
-        np.write()
+def neopixel_visning(v):
+    p = procent(v)
+    if p > 70:
+        np[0] = (0, 10, 0)    # grøn
+    elif p > 40:
+        np[0] = (5, 5, 0)     # gul
     else:
-        np[0] = (10,0,0)
-        np.write()
+        np[0] = (10, 0, 0)    # rød
+    np.write()
 
 #Main loop
 while True:
     v = batteri_spaending()
-    neopixel_visning()
+    neopixel_visning(v)
     
     # Only read the radio when a packet is waiting.
     # The server's ALARM / CANCEL_ALL are broadcasts, so no ACK is sent back for them.

@@ -4,7 +4,7 @@ import network
 from time import sleep
 from MPU_Data import mpu_loop, impacts, lock
 from BMP_Data import bmp_loop, pressure_history
-from logic import pressure_change
+from logic import pressure_change, is_fall
 
 FALL_PA = 6
 # så mange Pa skal trykket stige for at det er et fald
@@ -18,9 +18,17 @@ sta.active(True)
 sta.config(channel=6)
 
 e = espnow.ESPNow()
-e.active(True)                       
+e.active(True)
 peer = b'\x68\x25\xdd\xf0\xc4\x90'
 e.add_peer(peer)
+
+
+def send(besked):
+    try:
+        e.send(peer, besked)
+        print("Sendt:", besked)
+    except OSError:
+        print("ESP-NOW optaget:", besked)
 
 
 _thread.start_new_thread(mpu_loop, ())
@@ -44,18 +52,12 @@ while True:
         change = pressure_change(before, after)
         print("Pressure change:", change, "Pa")
         # lavere højde = højere tryk
-        if change > FALL_PA:
+        if is_fall(change, FALL_PA):
             print("FALL!")
-            try:
-                print("Sendt:", e.send(peer, "fald"))
-            except OSError:
-                print("busy4")
+            send("fald")
         else:
             print("Kun stød, ikke noget fald")
-            try:
-                print("Sendt:", e.send(peer, "stod"))
-            except OSError:
-                print("busy5")
+            send("stod")
 
         impacts.clear()  # glem de ekstra stød mens vi vented
 

@@ -1,6 +1,5 @@
 from machine import Pin, ADC, SPI
 from time import sleep_ms, ticks_ms, ticks_diff
-import time
 import _thread
 import network
 import espnow
@@ -166,4 +165,4 @@ while True:
     elif bevaegelse or lyd or tryk or fald or stod:
         status_afventer = b"STATUS:" + message.encode()
 
-    time.sleep(10)
+    sleep_ms(10000)

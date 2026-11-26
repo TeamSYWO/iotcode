@@ -20,7 +20,6 @@ radio = micropython_rfm9x.RFM9x(spi, cs, rst, FREQ_MHZ)
 radio.node = MY_ID
 radio.enable_crc = True
 radio.ack_wait = 300
-radio.destination = HOJTALER_ID  # send_with_ack() går til højttaleren (broadcasts angiver selv 255)
 radio.ack_retries = 3            # højst ca. 2 sek. hvis højttaleren ikke svarer
 radio.listen()
 
@@ -75,42 +74,25 @@ def parse_status(tekst):
     return data
 
 
-def test_log():
-    """Falsk fald-forløb UDEN radio - tester at USB -> PC -> log.json virker."""
-    print("TEST: sender falske hændelser...")
-    sleep(2)  # giv PC'en tid til at åbne porten
-    log("TEST_PAKKE", "FALD")
-    sleep(1)
-    log("TEST_ALARM_START")
-    sleep(1)
-    log("TEST_PAKKE", "CANCEL_TEST")
-    sleep(1)
-    log("TEST_ALARM_STOP", "CANCEL_TEST")
-    print("TEST: færdig")
-
-
-# ============================================================
-#test_log()   # <-- TEST: udkommentér denne linje, når test er slut
-# ============================================================
-
 print("Server klar.")
 
 while True:
     packet = check_radio()   # altid læs + kvittér, også uden aktiv alarm
-    status = packet is not None and packet.startswith(b"STATUS:")
-    fald = packet is not None and packet.startswith(b"FALD")
-    cancelled = packet is not None and packet.startswith(b"CANCEL")
-    if status:
-        # Øvrige sensorhændelser fra højttaler-enheden - logges, men starter ALDRIG alarm
-        log("STATUS", parse_status(packet[7:].decode()))   # indeholder "id"
-    elif fald:
-        # "FALD:id=20" -> {"id": 20}
-        fald_data = parse_status(packet[5:].decode())
-        log("FALD", fald_data)
-    elif packet is not None:
-        log("PAKKE", packet.decode())
-    if cancelled:
-        print("Annulleret af:", packet.decode())
+    fald = False
+    cancelled = False
+    if packet is not None:
+        tekst = packet.decode()
+        if tekst.startswith("STATUS:"):
+            # Øvrige sensorhændelser fra højttaler-enheden - logges, men starter ALDRIG alarm
+            log("STATUS", parse_status(tekst[7:]))   # indeholder "id"
+        elif tekst.startswith("FALD"):
+            # "FALD:id=20" -> {"id": 20}
+            fald = True
+            fald_data = parse_status(tekst[5:])
+            log("FALD", fald_data)
+        else:
+            log("PAKKE", tekst)
+            cancelled = tekst.startswith("CANCEL")
 
     # Start alarm når højttaler/sensor-enheden sender FALD
     if fald and not alarm_active:
@@ -124,7 +106,7 @@ while True:
         # Stop alarm
         if cancelled:
             alarm_active = False
-            log("ALARM_STOP", {"id": alarm_kilde, "annulleret_af": packet.decode()})
+            log("ALARM_STOP", {"id": alarm_kilde, "annulleret_af": tekst})
             stop_all_wristbands()
             notify_hojtaler(alarm_kilde)
         # Gentag alarm hvert sekund

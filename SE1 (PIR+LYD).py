@@ -22,40 +22,28 @@ mic = ADC(Pin(34))
 mic.atten(ADC.ATTN_11DB)
 TÆRSKEL = 2000          # juster denne
 
-motion = False
 
-def handle_interrupt(pin):
-    global motion
-    motion = True
-
-pir.irq(trigger=Pin.IRQ_RISING, handler=handle_interrupt)
+def send(besked):
+    try:
+        e.send(peer, besked)
+    except OSError:
+        print("ESP-NOW optaget:", besked)
 
 
 while True:
-    # Bevægelse
-    if motion:
+    # Bevægelse (PIR-udgangen er høj i flere sekunder, så det er nok at kigge hver 0,1 sek.)
+    if pir.value():
         print("movement!")
-        try:
-            e.send(peer, "movement")
-        except OSError:
-            print("busy")
+        send("movement")
         led.value(1)
         sleep(1)
         led.value(0)
-        try:
-            e.send(peer, "no movement")
-        except OSError:
-            print("busy2")
-        motion = False
 
     # Lyd
     værdi = mic.read()
     if værdi > TÆRSKEL:
         print("noise", værdi)
-        try:
-            e.send(peer, "noise")
-        except OSError:
-            print("busy3")
+        send("noise")
         sleep(1)
 
     sleep(0.1)

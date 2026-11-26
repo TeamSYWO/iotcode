@@ -11,17 +11,11 @@ MAX_READINGS = 15
 pressure_history = []
 
 
-def get_pressure():
-    with lock:  # kun én tråd ad gangen må bruge I2C
-        return bmp.pressure
-
-
 def bmp_loop():
     while True:
         try:
-            pressure = get_pressure()
-            with lock:
-                pressure_history.append(pressure)
+            with lock:  # kun én tråd ad gangen må bruge I2C og listen
+                pressure_history.append(bmp.pressure)
                 if len(pressure_history) > MAX_READINGS:
                     pressure_history.pop(0)
         except OSError as error:

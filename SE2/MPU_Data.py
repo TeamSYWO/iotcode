@@ -29,7 +29,7 @@ def mpu_loop():
         total = (x * x + y * y + z * z) ** 0.5
 
         if total > IMPACT_G:
-            print(impacts.append(total))
+            impacts.append(total)
             sleep(.1)
 
         sleep(0.01)
