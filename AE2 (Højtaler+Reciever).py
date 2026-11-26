@@ -30,7 +30,7 @@ def inden_for_vindue(t):
     return t is not None and ticks_diff(ticks_ms(), t) < VINDUE_MS
 
 #---------- Kode 1: højttaler ----------
-play_e = Pin(26, Pin.OUT, value=0)
+play_e = Pin(25, Pin.OUT, value=0)
 
 def afspil():
     """Afspiller lyden. Bruges når serveren melder at alarmen er annulleret."""
