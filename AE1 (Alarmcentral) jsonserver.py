@@ -19,9 +19,9 @@ rst = Pin(14, Pin.OUT, value=1)
 radio = micropython_rfm9x.RFM9x(spi, cs, rst, FREQ_MHZ)
 radio.node = MY_ID
 radio.enable_crc = True
-radio.ack_wait = 300
+radio.ack_wait = 500             # længere ventetid, da højttaleren læser radioen fra en tråd
 radio.destination = HOJTALER_ID  # send_with_ack() går til højttaleren (broadcasts angiver selv 255)
-radio.ack_retries = 3            # højst ca. 2 sek. hvis højttaleren ikke svarer
+radio.ack_retries = 5            # højst ca. 7 sek. hvis højttaleren ikke svarer
 radio.listen()
 
 alarm_active = False

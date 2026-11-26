@@ -91,19 +91,32 @@ radio.node = MY_ID
 radio.destination = SERVER_ID   # triggeren går til serveren
 radio.enable_crc = True         # skal passe til serveren
 radio.ack_wait = 300
+radio.ack_retries = 2           # højst ca. 1,5 sek. pr. besked, så radioen hurtigt er fri til at kvittere
 radio.listen()                  # lyt efter beskeder fra serveren
+
+ALARM_TIMEOUT_MS = 3000         # serveren sender ALARM hvert sekund; hørt inden for 3 sek. = alarm aktiv
 
 def lora_loop():
     # Kun denne tråd bruger radioen
     global fald_afventer, status_afventer
     sidste_sendt = None
+    sidste_alarm = None         # hvornår vi sidst hørte serverens ALARM-broadcast
     while True:
-        # Besked fra serveren (kvitteres automatisk). Broadcasts (ALARM osv.) ignoreres.
+        # Besked fra serveren (kvitteres automatisk)
         if radio.rx_done():
             pakke = radio.receive(with_ack=True, timeout=0)
-            if pakke == b"CANCELLED":
+            if pakke == b"ALARM":
+                sidste_alarm = ticks_ms()
+            elif pakke == b"CANCEL_ALL":
+                sidste_alarm = None
+            elif pakke == b"CANCELLED":
+                sidste_alarm = None
                 print("Alarm annulleret - afspiller")
                 afspil()
+
+        # Mens alarmen er aktiv sendes ingen STATUS. Ellers kan vi stå og vente på
+        # vores egen ACK, netop når serveren sender CANCELLED - og så kvitterer vi ikke.
+        alarm_aktiv = sidste_alarm is not None and ticks_diff(ticks_ms(), sidste_alarm) < ALARM_TIMEOUT_MS
 
         # Mens FSR er aktiv sendes intet til serveren. Ventende beskeder kasseres,
         # så der ikke kommer en forsinket alarm/status når trykket slippes.
@@ -130,6 +143,9 @@ def lora_loop():
                     print("FSR aktiv - FALD afbrudt")
         # Øvrige hændelser: sendes som STATUS. Serveren starter IKKE alarm på dem.
         # Forsøges kun én gang (ingen uendelig gentagelse), så FALD aldrig blokeres.
+        elif status_afventer is not None and alarm_aktiv:
+            print("Alarm aktiv - STATUS sendes ikke")
+            status_afventer = None
         elif status_afventer is not None:
             pakke = status_afventer
             status_afventer = None
