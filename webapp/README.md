@@ -8,7 +8,8 @@ ESP32 alarmcentral ──USB──► serial_to_db.py ──► PostgreSQL ◄�
 |---|---|
 | `schema.sql` | Tabellerne `rooms` (værelse ↔ sensorsæt-id) og `events` (alle JSON-hændelser) |
 | `serial_to_db.py` | Som `Ubuntu JSON GetData.py`, men gemmer i databasen |
-| `app.py` | Web-appen: `/` oversigt, `/faldlog` faldlog, `/faldlog.csv` download, `/api/rooms` JSON |
+| `app.py` | Web-appen: `/` oversigt, `/faldlog` faldlog, `/faldlog.csv` download, `/api/rooms` og `/api/falls` JSON |
+| `api_test.py` | Henter data fra API'et med `requests` fra en anden PC (accepttest) |
 | `templates/` | HTML-skabeloner (Jinja). `base.html` er topbjælken, de andre sider bygger videre på den |
 | `templates/style.css` | Udseendet. Sættes direkte ind i hver side med `{% include %}`. Der er ingen JavaScript |
 | `seed_demo.py` | Demo-data (12 værelser fra skitsen). Kun til test |

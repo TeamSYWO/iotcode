@@ -229,6 +229,13 @@ def fall_log_csv():
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
+@app.route("/api/falls")
+def api_falls():
+    """Faldloggen som JSON, til andre programmer. Samme ?from=...&to=... som /faldlog."""
+    first, last = read_dates()
+    return jsonify(first=str(first), last=str(last), falls=get_falls(first, last))
+
+
 if __name__ == "__main__":
     # Kun til udvikling. Brug gunicorn/waitress i drift (se toppen af filen).
     app.run(host="0.0.0.0", port=5000)
