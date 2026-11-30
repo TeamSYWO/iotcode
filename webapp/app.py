@@ -12,6 +12,7 @@ Forbindelsen sættes med miljøvariablen DATABASE_URL, fx
 import csv
 import io
 import os
+import re
 from datetime import date, datetime, time, timedelta
 
 import psycopg
@@ -177,10 +178,11 @@ def get_falls(first_day, last_day):
             minutes = (stopped - started).total_seconds() / 60
             minutes_text = f"{minutes:.1f}".replace(".", ",")  # dansk komma
 
-        # "CANCEL:10" -> "Armbånd 10"
+        # "CANCEL:10" -> "Armbånd 10". \d+ = et eller flere cifre, ( ) gemmer dem
         cancelled_by = f["cancelled_by"] or ""
-        if cancelled_by.startswith("CANCEL:"):
-            cancelled_by = "Armbånd " + cancelled_by[len("CANCEL:"):]
+        match = re.fullmatch(r"CANCEL:(\d+)", cancelled_by)
+        if match:
+            cancelled_by = "Armbånd " + match.group(1)
 
         falls.append({
             "room": f["room_number"],
