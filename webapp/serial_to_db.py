@@ -1,7 +1,11 @@
-# Læser JSON-hændelser fra alarmcentralen (AE1 over USB) og gemmer dem i PostgreSQL,
-# så web-appen kan vise dem.
-#
-#     DATABASE_URL=postgresql://logger:skift-mig-ogsaa@localhost/plejecenter python serial_to_db.py
+"""Læser JSON-hændelser fra alarmcentralen (AE1 over USB) og gemmer dem i
+PostgreSQL, så web-appen kan vise dem.
+
+    DATABASE_URL=postgresql://logger:skift-mig-ogsaa@localhost/plejecenter python serial_to_db.py
+
+SERIAL_PORT kan sættes til fx /dev/ttyUSB0 eller COM10. Er den tom, finder
+vi selv porten. Linjer der ikke er JSON, er bare debug-tekst og printes kun.
+"""
 import json
 import os
 import sys
@@ -14,12 +18,12 @@ from serial.tools import list_ports
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql://logger:skift-mig-ogsaa@localhost:5432/plejecenter"
 )
-PORT = os.environ.get("SERIAL_PORT")  # fx /dev/ttyUSB0 eller COM10. Tom = find den selv
+PORT = os.environ.get("SERIAL_PORT")
 BAUD = 115200
 
 
 def find_port():
-    # Finder den første port der ligner en ESP32
+    """Finder den første port der ligner en ESP32."""
     for p in list_ports.comports():
         if any(k in p.device for k in ("ttyUSB", "ttyACM", "COM")):
             return p.device
@@ -27,7 +31,7 @@ def find_port():
 
 
 def device_id(data):
-    # FALD, ALARM og STATUS har {"id": 20, ...}. Andre hændelser har ingen enhed
+    """Henter enhedens id fra data. FALD, ALARM og STATUS har {"id": 20, ...}, andre har intet."""
     if isinstance(data, dict):
         try:
             return int(data.get("id"))
@@ -37,6 +41,7 @@ def device_id(data):
 
 
 def main():
+    """Læser linjer fra USB og gemmer hver gyldig JSON-hændelse i tabellen events."""
     port = PORT or find_port()
     if port is None:
         sys.exit("Fandt ingen ESP32. Sæt SERIAL_PORT=/dev/ttyUSB0 (eller COM10).")
@@ -46,6 +51,12 @@ def main():
 
     try:
         while True:
+            """Læser én linje ad gangen fra USB.
+
+            Linjer der ikke starter med "{" er debug-tekst fra ESP32'en og printes kun.
+            Kan linjen ikke læses som JSON, springer vi den over i stedet for at
+            crashe. Ellers gemmes hændelsen i tabellen events.
+            """
             line = ser.readline().decode(errors="ignore").strip()
             if not line.startswith("{"):
                 if line:

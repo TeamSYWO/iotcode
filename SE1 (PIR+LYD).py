@@ -1,12 +1,19 @@
-# SE1 er en ESP32 med en PIR-sensor og en lydsensor.
-# Den sender "movement" og "noise" til AE2 over ESP-NOW.
+"""SE1 - rumsensor med PIR og lydsensor.
+
+Sender "movement" og "noise" til AE2 over ESP-NOW (kanal 6). peer er
+MAC-adressen på AE2. PIR-sensoren giver 1 i nogle sekunder når den ser
+bevægelse. TÆRSKEL kan justeres sammen med potentiometeret på lydsensoren,
+hvis den er for følsom eller ikke følsom nok.
+
+Hvis ESP-NOW ikke kan sende, får vi en OSError. Det sker typisk når
+modtageren selv er i gang med at sende.
+"""
 
 
 import network, espnow
 from machine import Pin, ADC
 from time import sleep, ticks_ms, ticks_diff
 
-# --- ESP-NOW ---
 
 sta = network.WLAN(network.STA_IF)
 sta.active(True)
@@ -15,15 +22,10 @@ sta.config(channel=6)
 e = espnow.ESPNow()
 e.active(True)
 
-peer = b'\x68\x25\xdd\xf0\xc4\x90'   # MAC-adressen på AE2
+peer = b'\x68\x25\xdd\xf0\xc4\x90'
 e.add_peer(peer)
 
-# Hvis ESP-NOW ikke kan sende, får vi en OSError. Det sker typisk
-# når modtageren selv er i gang med at sende.
 
-# --- Sensorer ---
-# TÆRSKEL kan justeres sammen med potentiometeret på lydsensoren,
-# hvis den er for følsom eller ikke følsom nok.
 pir = Pin(14, Pin.IN)
 mic = ADC(Pin(34))
 mic.atten(ADC.ATTN_6DB)
@@ -31,8 +33,11 @@ TÆRSKEL = 2000
 
 
 def lydstyrke(ms=100):
-    # Måler mikrofonen i ms millisekunder og returnerer forskellen
-    # mellem den højeste og laveste måling (jo større, jo mere larm)
+    """Måler mikrofonen i ms millisekunder.
+
+    Returnerer forskellen mellem den højeste og laveste måling.
+    Jo større tal, jo mere larm.
+    """
 
     lo, hi = 4095, 0
     t0 = ticks_ms()
@@ -44,8 +49,13 @@ def lydstyrke(ms=100):
 
 
 while True:
+    """Hovedløkken.
 
-    # PIR-sensoren giver 1 i nogle sekunder når den ser bevægelse
+    Er PIR-sensoren 1, sender vi "movement" og venter et halvt sekund.
+    Derefter måler vi lyden i 100 ms, og er niveauet over TÆRSKEL, sender vi
+    "noise" og venter 1 sek., så vi ikke sender den samme larm mange gange.
+    """
+
     if pir.value() == 1:
         print("movement!")
         try:

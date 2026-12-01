@@ -1,7 +1,12 @@
-# Fylder databasen med de 12 demo-værelser fra skitsen og lidt hændelser.
-# Kun til test. Sletter ikke noget, men overskriver værelser med samme nummer.
-#
-#     DATABASE_URL=postgresql://postgres:...@localhost/plejecenter python seed_demo.py
+"""Fylder databasen med de 12 demo-værelser fra skitsen og lidt hændelser.
+Kun til test. Sletter ikke noget, men overskriver værelser med samme nummer.
+
+    DATABASE_URL=postgresql://postgres:...@localhost/plejecenter python seed_demo.py
+
+ROOMS: nummer, beboer, etage, device_id og minutter siden sidste aktivitet.
+Vi laver også nogle gamle fald, så CSV-eksporten har noget at vise, og en
+aktiv alarm i værelse 102.
+"""
 import os
 from datetime import datetime, timedelta
 
@@ -10,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres@localhost:5432/plejecenter")
 
-ROOMS = [  # nummer, beboer, etage, device_id, minutter siden aktivitet
+ROOMS = [
     ("101", "Anna Hansen", "Stuen", 20, 2),
     ("102", "Jens Jensen", "Stuen", 21, 0),
     ("103", "Erna Nielsen", "Stuen", 22, 45),
@@ -43,6 +48,7 @@ with psycopg.connect(DATABASE_URL) as conn:
         )
 
     def alarm(dev, start, stop_after=None, band=10):
+        """Indsætter en ALARM_START og, hvis stop_after er sat, en ALARM_STOP stop_after minutter senere."""
         conn.execute("INSERT INTO events (ts, event, device_id, data) VALUES (%s, 'ALARM_START', %s, %s)",
                      (start, dev, Jsonb({"id": dev})))
         if stop_after is not None:
@@ -50,11 +56,9 @@ with psycopg.connect(DATABASE_URL) as conn:
                          (start + timedelta(minutes=stop_after), dev,
                           Jsonb({"id": dev, "annulleret_af": f"CANCEL:{band}"})))
 
-    # Gamle fald der er afsluttet, så CSV-eksporten har noget at vise
     alarm(22, now - timedelta(days=3, hours=2), 4.5, band=11)
     alarm(27, now - timedelta(days=10), 2.0, band=10)
-    alarm(20, now - timedelta(days=40), 6.0, band=12)   # udenfor standard 30 dage
-    # En aktiv alarm i værelse 102
+    alarm(20, now - timedelta(days=40), 6.0, band=12)
     alarm(21, now - timedelta(seconds=20))
 
 print("Demo-data indsat.")
