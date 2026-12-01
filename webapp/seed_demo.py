@@ -1,8 +1,7 @@
-"""Fylder databasen med de 12 demo-værelser fra skitsen + lidt hændelser.
-Kun til test! Sletter IKKE eksisterende data, men overskriver værelser med samme nummer.
-
-    DATABASE_URL=postgresql://postgres:...@localhost/plejecenter python seed_demo.py
-"""
+# Fylder databasen med de 12 demo-værelser fra skitsen og lidt hændelser.
+# Kun til test. Sletter ikke noget, men overskriver værelser med samme nummer.
+#
+#     DATABASE_URL=postgresql://postgres:...@localhost/plejecenter python seed_demo.py
 import os
 from datetime import datetime, timedelta
 
@@ -51,11 +50,11 @@ with psycopg.connect(DATABASE_URL) as conn:
                          (start + timedelta(minutes=stop_after), dev,
                           Jsonb({"id": dev, "annulleret_af": f"CANCEL:{band}"})))
 
-    # Historiske fald (afsluttede) til CSV-eksporten
+    # Gamle fald der er afsluttet, så CSV-eksporten har noget at vise
     alarm(22, now - timedelta(days=3, hours=2), 4.5, band=11)
     alarm(27, now - timedelta(days=10), 2.0, band=10)
     alarm(20, now - timedelta(days=40), 6.0, band=12)   # udenfor standard 30 dage
-    # Aktiv alarm i værelse 102
+    # En aktiv alarm i værelse 102
     alarm(21, now - timedelta(seconds=20))
 
 print("Demo-data indsat.")

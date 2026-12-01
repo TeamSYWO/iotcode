@@ -7,7 +7,7 @@ bmp.use_case(BMP280_CASE_INDOOR)
 
 MAX_READINGS = 15
 
-# de seneste målinger i Pa, ældste først
+# De seneste trykmålinger i Pa, ældste først
 pressure_history = []
 
 
@@ -17,6 +17,7 @@ def get_pressure():
 
 
 def bmp_loop():
+    # Måler trykket hvert sekund og gemmer de sidste MAX_READINGS målinger
     while True:
         try:
             pressure = get_pressure()

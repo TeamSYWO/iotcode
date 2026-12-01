@@ -1,15 +1,12 @@
-"""
-SE1 Er en ESP32 med to sensorer tilkoblet: PIR og lydsensor. Den sender data til AE2 via ESP-NOW. til en peer som er AE2
-"""
+# SE1 er en ESP32 med en PIR-sensor og en lydsensor.
+# Den sender "movement" og "noise" til AE2 over ESP-NOW.
 
 
 import network, espnow
 from machine import Pin, ADC
 from time import sleep, ticks_ms, ticks_diff
 
-"""
-ESP-Now indstillinger:
-"""
+# --- ESP-NOW ---
 
 sta = network.WLAN(network.STA_IF)
 sta.active(True)
@@ -18,17 +15,15 @@ sta.config(channel=6)
 e = espnow.ESPNow()
 e.active(True)
 
-peer = b'\x68\x25\xdd\xf0\xc4\x90'
+peer = b'\x68\x25\xdd\xf0\xc4\x90'   # MAC-adressen på AE2
 e.add_peer(peer)
 
-"""
-Fejlmeddelser: hvis ESP-NOW ikke kan sende data. Det sker, hvis modtageren er optaget med at sende data.
-"""
+# Hvis ESP-NOW ikke kan sende, får vi en OSError. Det sker typisk
+# når modtageren selv er i gang med at sende.
 
-"""
-Sensorer:
-Variablen TÆRSKEL kan justeres manuelt sammen med et potentiometer på lydsensoren, hvis lydsensoren er for følsom eller ikke følsom nok.
-"""
+# --- Sensorer ---
+# TÆRSKEL kan justeres sammen med potentiometeret på lydsensoren,
+# hvis den er for følsom eller ikke følsom nok.
 pir = Pin(14, Pin.IN)
 mic = ADC(Pin(34))
 mic.atten(ADC.ATTN_6DB)
@@ -36,7 +31,7 @@ TÆRSKEL = 2000
 motion = False
 
 def handle_interrupt(pin):
-    """Markér, at PIR-sensoren har registreret bevægelse."""
+    # Kaldes når PIR-sensoren ser bevægelse
     global motion
     motion = True
 
@@ -44,14 +39,8 @@ pir.irq(trigger=Pin.IRQ_RISING, handler=handle_interrupt)
 
 
 def lydstyrke(ms=100):
-    """Mål mikrofonens signaludsving i en bestemt periode.
-
-    Args:
-        ms: Måleperioden i millisekunder.
-
-    Returns:
-        Forskellen mellem den højeste og laveste måling.
-    """
+    # Måler mikrofonen i ms millisekunder og returnerer forskellen
+    # mellem den højeste og laveste måling (jo større, jo mere larm)
 
     lo, hi = 4095, 0
     t0 = ticks_ms()
@@ -83,4 +72,3 @@ while True:
         except OSError:
             print("Fejl! kunne ikke sende noise data")
         sleep(1)
-

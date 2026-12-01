@@ -1,4 +1,6 @@
 #!/bin/bash
+# Tager backup af hjemmemappen til backupserveren med rsync.
+# Filer der bliver ændret eller slettet gemmes i en mappe med dagens dato.
 SERVER="backupuser@192.168.30.2"
 DEST="/srv/backup/projektteam"
 DATO=$(date +%F)

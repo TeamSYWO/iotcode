@@ -1,10 +1,7 @@
-"""Læser JSON-hændelser fra alarmcentralen (ESP32 over USB) og gemmer dem i PostgreSQL.
-
-Samme idé som "Ubuntu JSON GetData.py", men skriver til databasen i stedet for log.json,
-så web-appen kan vise dem.
-
-    DATABASE_URL=postgresql://logger:skift-mig-ogsaa@localhost/plejecenter python serial_to_db.py
-"""
+# Læser JSON-hændelser fra alarmcentralen (AE1 over USB) og gemmer dem i PostgreSQL,
+# så web-appen kan vise dem.
+#
+#     DATABASE_URL=postgresql://logger:skift-mig-ogsaa@localhost/plejecenter python serial_to_db.py
 import json
 import os
 import sys
@@ -17,11 +14,12 @@ from serial.tools import list_ports
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql://logger:skift-mig-ogsaa@localhost:5432/plejecenter"
 )
-PORT = os.environ.get("SERIAL_PORT")  # fx /dev/ttyUSB0 eller COM10. Tom = find selv
+PORT = os.environ.get("SERIAL_PORT")  # fx /dev/ttyUSB0 eller COM10. Tom = find den selv
 BAUD = 115200
 
 
 def find_port():
+    # Finder den første port der ligner en ESP32
     for p in list_ports.comports():
         if any(k in p.device for k in ("ttyUSB", "ttyACM", "COM")):
             return p.device
@@ -29,7 +27,7 @@ def find_port():
 
 
 def device_id(data):
-    # FALD/ALARM/STATUS har {"id": 20, ...}. Andre hændelser har ingen enhed.
+    # FALD, ALARM og STATUS har {"id": 20, ...}. Andre hændelser har ingen enhed
     if isinstance(data, dict):
         try:
             return int(data.get("id"))

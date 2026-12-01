@@ -1,30 +1,25 @@
-"""The decisions for the fall detector, without any hardware.
-
-main.py calls these functions. Because nothing here uses machine or
-_thread, pytest can run them on a normal PC.
-"""
+# Beslutningerne for faldsensoren, uden noget hardware.
+#
+# main.py bruger funktionerne herfra. Da intet her bruger machine
+# eller _thread, kan pytest køre dem på en almindelig PC.
 
 
 def average(numbers):
-    """Return the average of a list of numbers."""
+    # Gennemsnittet af en liste tal
     return sum(numbers) / len(numbers)
 
 
 def pressure_change(before, after):
-    """Return how much the pressure changed in Pa (after minus before).
-
-    Returns None if one of the lists is empty (no measurements yet).
-    """
+    # Hvor meget trykket har ændret sig i Pa (efter minus før).
+    # Giver None hvis en af listerne er tom (ingen målinger endnu).
     if len(before) == 0 or len(after) == 0:
         return None
     return average(after) - average(before)
 
 
 def is_fall(change, limit):
-    """Return True if the pressure rose by more than limit Pa.
-
-    Lower height means higher pressure, so a rise means the band went down.
-    """
+    # True hvis trykket er steget mere end limit Pa.
+    # Lavere højde giver højere tryk, så en stigning betyder at sensoren er kommet ned.
     if change is None:
         return False
     return change > limit

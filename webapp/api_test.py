@@ -1,9 +1,8 @@
-"""Henter data fra plejecentrets API og printer det.
-
-Køres fra en anden PC på samme LAN:
-    pip install requests
-    python api_test.py 192.168.10.5
-"""
+# Henter data fra plejecentrets API og printer det.
+#
+# Køres fra en anden PC på samme LAN:
+#     pip install requests
+#     python api_test.py 192.168.10.5
 import sys
 from datetime import date
 
@@ -26,6 +25,6 @@ for fald in svar.json()["falls"]:
     print(f"  Værelse {fald['room']}: {fald['started']} -> {fald['stopped']}"
           f"  ({fald['minutes']} min, {fald['cancelled_by']})")
 
-# 3) Ugyldig dato skal give fejl 400 - ikke få serveren til at gå ned
+# 3) En ugyldig dato skal give fejl 400 og ikke få serveren til at gå ned
 svar = requests.get(base + "/api/falls", params={"from": "hej"}, timeout=5)
 print("\nGET /api/falls?from=hej ->", svar.status_code)

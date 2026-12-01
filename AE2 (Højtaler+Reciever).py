@@ -6,39 +6,40 @@ import network
 import espnow
 import micropython_rfm9x
 
-VINDUE_MS = 10000      # historik: 10 sekunder
-FSR_TAERSKEL = 500     # over denne værdi regnes som tryk (tilpas selv)
+VINDUE_MS = 10000      # hvor længe en hændelse tæller med (10 sek.)
+FSR_TAERSKEL = 500     # over denne værdi tæller det som et tryk
 
-#---Indstillinger for LoRa ---------------------------------------------
+# --- LoRa-indstillinger ---
 FREQ_MHZ = 868.0
-MY_ID = 20             # denne enhed - SKAL være unik for hvert sæt (må ikke være 1 = server eller 10-14 = armbånd)
-                       # Sendes med i alle pakker, så serveren kan se hvor data kommer fra
-SERVER_ID = 1          # serveren
-FALD_PAUSE_MS = 10000  # mindste tid mellem to LoRa-triggere (ekstra "fald" ignoreres)
+MY_ID = 20             # skal være unikt for hvert rum (1 = server, 10-14 = armbånd)
+                       # sendes med i alle pakker, så serveren ved hvor de kommer fra
+SERVER_ID = 1          # serverens id
+FALD_PAUSE_MS = 10000  # mindste tid mellem to FALD, ekstra fald i mellemtiden ignoreres
 
-#---Samlested: tidspunkt for sidste hændelse (None = aldrig) ----------
+# --- Hvornår skete hver hændelse sidst (None = aldrig) ---
 sidste_bevaegelse = None
 sidste_lyd = None
 sidste_fsr = None
 sidste_fald = None
 sidste_stod = None
-fsr_aktiv = False      # True mens FSR er trykket ned lige nu - blokerer alt der sendes til serveren
-fald_afventer = False  # sættes af ESP-NOW-tråden, tages af LoRa-tråden
-status_afventer = None # samlet status (bytes), sættes af hovedløkken, tages af LoRa-tråden
+fsr_aktiv = False      # True mens FSR'en er trykket ned. Så sendes der intet til serveren
+fald_afventer = False  # sættes af ESP-NOW-tråden, LoRa-tråden sender det
+status_afventer = None # status-beskeden fra hovedløkken, LoRa-tråden sender den
 
 def inden_for_vindue(t):
+    # True hvis hændelsen skete inden for de sidste VINDUE_MS
     return t is not None and ticks_diff(ticks_ms(), t) < VINDUE_MS
 
-#---------- Kode 1: højttaler ----------
+# --- Del 1: højttaler ---
 play_e = Pin(25, Pin.OUT, value=0)
 
 def afspil():
-    """Afspiller lyden. Bruges når serveren melder at alarmen er annulleret."""
+    # Afspiller lyden når serveren siger at alarmen er annulleret
     play_e.value(1)
     sleep_ms(100)
     play_e.value(0)
 
-#---------- Kode 2: FSR-sensor ----------
+# --- Del 2: FSR-sensor ---
 fsr = ADC(Pin(34))
 fsr.atten(ADC.ATTN_11DB)
 
@@ -52,7 +53,7 @@ def fsr_loop():
             fsr_aktiv = False
         sleep_ms(200)
 
-#---------- Kode 3: ESP-NOW ----------
+# --- Del 3: ESP-NOW (modtager fra SE1 og SE2) ---
 sta = network.WLAN(network.STA_IF)
 sta.active(True)
 sta.disconnect()
@@ -75,12 +76,12 @@ def espnow_loop():
                 sidste_lyd = ticks_ms()
             elif tekst == "fald":
                 sidste_fald = ticks_ms()
-                fald_afventer = True   # udløser LoRa-triggeren (Kode 4)
+                fald_afventer = True   # LoRa-tråden (del 4) sender det til serveren
             elif tekst == "stod":
                 sidste_stod = ticks_ms()
 
-#---------- Kode 4: LoRa (trigger til serveren + besked tilbage) ----------
-# Samme pins som på server og armbånd. De er ikke i brug andre steder i dette script.
+# --- Del 4: LoRa (sender til serveren og modtager svar) ---
+# Samme pins som på server og armbånd. De bruges ikke andre steder i filen.
 spi = SPI(2, baudrate=1000000, polarity=0, phase=0,
           sck=Pin(18), mosi=Pin(23), miso=Pin(19))
 cs = Pin(5, Pin.OUT, value=1)
@@ -88,23 +89,23 @@ rst = Pin(14, Pin.OUT, value=1)
 
 radio = micropython_rfm9x.RFM9x(spi, cs, rst, FREQ_MHZ)
 radio.node = MY_ID
-radio.destination = SERVER_ID   # triggeren går til serveren
-radio.enable_crc = True         # skal passe til serveren
+radio.destination = SERVER_ID   # alt vi sender går til serveren
+radio.enable_crc = True         # skal være det samme som på serveren
 radio.ack_wait = 300
-radio.ack_retries = 2           # højst ca. 1,5 sek. pr. besked, så radioen hurtigt er fri til at kvittere
-# Tilfældigt startnummer for pakkerne. Serveren husker det sidste nummer fra os, og efter
-# en genstart ville vi ellers starte forfra på 1. Et gensendt FALD med et "gammelt" nummer
-# bliver så smidt væk af serveren som en dublet (men kvitteres alligevel!).
+radio.ack_retries = 2           # max ca. 1,5 sek. pr. besked, så radioen hurtigt er klar igen
+# Pakkenummeret starter tilfældigt. Serveren husker det sidste nummer fra os, så hvis vi
+# startede på 1 efter en genstart, ville serveren tro et nyt FALD var en dublet og smide
+# det væk (den kvitterer dog stadig).
 radio.sequence_number = os.urandom(1)[0]
 radio.listen()                  # lyt efter beskeder fra serveren
 
-ALARM_TIMEOUT_MS = 3000         # serveren sender ALARM hvert sekund; hørt inden for 3 sek. = alarm aktiv
+ALARM_TIMEOUT_MS = 3000         # serveren sender ALARM hvert sekund, så hørt inden for 3 sek. = alarm aktiv
 
 def lora_loop():
-    # Kun denne tråd bruger radioen
+    # Det er kun denne tråd der bruger radioen
     global fald_afventer, status_afventer
     sidste_sendt = None
-    sidste_alarm = None         # hvornår vi sidst hørte serverens ALARM-broadcast
+    sidste_alarm = None         # hvornår vi sidst hørte ALARM fra serveren
     while True:
         # Besked fra serveren (kvitteres automatisk)
         if radio.rx_done():
@@ -118,12 +119,12 @@ def lora_loop():
                 print("Alarm annulleret - afspiller")
                 afspil()
 
-        # Mens alarmen er aktiv sendes ingen STATUS. Ellers kan vi stå og vente på
-        # vores egen ACK, netop når serveren sender CANCELLED - og så kvitterer vi ikke.
+        # Under en alarm sender vi ikke STATUS. Ellers kan vi stå og vente på vores
+        # egen ACK lige når serveren sender CANCELLED, og så får den ikke kvittering.
         alarm_aktiv = sidste_alarm is not None and ticks_diff(ticks_ms(), sidste_alarm) < ALARM_TIMEOUT_MS
 
-        # Mens FSR er aktiv sendes intet til serveren. Ventende beskeder kasseres,
-        # så der ikke kommer en forsinket alarm/status når trykket slippes.
+        # Mens FSR'en er trykket sender vi ikke noget. Ventende beskeder smides væk,
+        # så der ikke kommer en forsinket alarm eller status når man slipper.
         if fsr_aktiv:
             if fald_afventer or status_afventer is not None:
                 print("FSR aktiv - sender ikke")
@@ -133,7 +134,7 @@ def lora_loop():
             fald_afventer = False
             if sidste_sendt is None or ticks_diff(ticks_ms(), sidste_sendt) >= FALD_PAUSE_MS:
                 print("Sender FALD til serveren...")
-                # Gentages indtil serveren kvitterer - eller FSR bliver aktiv
+                # Prøver igen indtil serveren kvitterer, eller FSR'en bliver trykket
                 leveret = False
                 while not fsr_aktiv:
                     if radio.send_with_ack(("FALD:id=%d" % MY_ID).encode()):
@@ -145,8 +146,8 @@ def lora_loop():
                     sidste_sendt = ticks_ms()
                 else:
                     print("FSR aktiv - FALD afbrudt")
-        # Øvrige hændelser: sendes som STATUS. Serveren starter IKKE alarm på dem.
-        # Forsøges kun én gang (ingen uendelig gentagelse), så FALD aldrig blokeres.
+        # Andre hændelser sendes som STATUS, og dem starter serveren ikke alarm på.
+        # Vi prøver kun én gang, så et FALD aldrig bliver blokeret.
         elif status_afventer is not None and alarm_aktiv:
             print("Alarm aktiv - STATUS sendes ikke")
             status_afventer = None
@@ -159,14 +160,14 @@ def lora_loop():
                 print("Ingen ACK på STATUS")
         sleep_ms(20)
 
-#---------- Start alle ----------
+# --- Start trådene ---
 _thread.start_new_thread(fsr_loop, ())
 _thread.start_new_thread(espnow_loop, ())
-_thread.stack_size(8192)   # LoRa-driveren kalder dybere end de andre tråde
+_thread.stack_size(8192)   # LoRa-driveren skal bruge mere stack end de andre tråde
 _thread.start_new_thread(lora_loop, ())
 
 
-#---------- Den samlede message ----------
+# --- Hovedløkke: samler alle hændelser i én status-besked ---
 while True:
     bevaegelse = inden_for_vindue(sidste_bevaegelse)
     lyd = inden_for_vindue(sidste_lyd)
@@ -179,8 +180,8 @@ while True:
     sidste_stod = None
     print(message)
 
-    # Send kun til serveren når der er sket noget (sparer sendetid på LoRa).
-    # Mens FSR er aktiv sendes intet.
+    # Vi sender kun når der er sket noget, så LoRa ikke bruger tid på tomme beskeder.
+    # Mens FSR'en er trykket sendes intet.
     if fsr_aktiv:
         print("FSR aktiv - status sendes ikke")
     elif bevaegelse or lyd or tryk or fald or stod:
