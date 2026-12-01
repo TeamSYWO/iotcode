@@ -68,10 +68,7 @@ def parse_status(tekst):
     for del_ in tekst.split(","):
         if "=" in del_:
             navn, vaerdi = del_.split("=", 1)
-            try:
-                data[navn] = int(vaerdi)
-            except ValueError:
-                data[navn] = vaerdi
+            data[navn] = int(vaerdi)   # alle værdier fra AE2 er tal
     return data
 
 

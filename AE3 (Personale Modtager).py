@@ -87,22 +87,21 @@ def procent(v):
     p = (v - V_TOM) / (V_FULD - V_TOM) * 100
     return max(0, min(100, p))   # holder den mellem 0 og 100
 
-# Viser batteriniveauet med farve på NeoPixel'en
-def neopixel_visning():
-    if procent(v) > 70:
+# Viser batteriniveauet med farve på NeoPixel'en: grøn, gul eller rød
+def neopixel_visning(v):
+    p = procent(v)
+    if p > 70:
         np[0] = (0,10,0)
-        np.write()
-    elif procent(v) < 70 and procent(v) > 40:
+    elif p > 40:
         np[0] = (5,5,0)
-        np.write()
     else:
         np[0] = (10,0,0)
-        np.write()
+    np.write()
 
 # --- Hovedløkke ---
 while True:
     v = batteri_spaending()
-    neopixel_visning()
+    neopixel_visning(v)
 
     # Vi læser kun radioen når der ligger en pakke klar.
     # ALARM og CANCEL_ALL er broadcasts, så dem sender vi ikke ACK på.
@@ -135,11 +134,10 @@ while True:
         # Prøves op til 5 gange (ca. 4 sek.). Hvis serveren ikke svarer, hænger vi ikke fast:
         # serveren bliver ved med at sende ALARM, så buzzeren starter igen og man kan
         # bare trykke en gang til.
-        start = ticks_ms()
         if radio.send_with_ack(("CANCEL:%d" % MY_ID).encode()):
-            print("Cancel delivered after", ticks_ms() - start, "ms")
+            print("Cancel delivered")
         else:
-            print("No ACK after", ticks_ms() - start, "ms - press the button again")
+            print("No ACK - press the button again")
             radio = start_radio()   # så vi kan høre den næste ALARM
         # Venter på at knappen bliver sluppet (debounce)
         while not button.value():

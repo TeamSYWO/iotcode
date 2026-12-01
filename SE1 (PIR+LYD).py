@@ -28,14 +28,6 @@ pir = Pin(14, Pin.IN)
 mic = ADC(Pin(34))
 mic.atten(ADC.ATTN_6DB)
 TÆRSKEL = 2000
-motion = False
-
-def handle_interrupt(pin):
-    # Kaldes når PIR-sensoren ser bevægelse
-    global motion
-    motion = True
-
-pir.irq(trigger=Pin.IRQ_RISING, handler=handle_interrupt)
 
 
 def lydstyrke(ms=100):
@@ -53,14 +45,14 @@ def lydstyrke(ms=100):
 
 while True:
 
-    if motion:
+    # PIR-sensoren giver 1 i nogle sekunder når den ser bevægelse
+    if pir.value() == 1:
         print("movement!")
         try:
             e.send(peer, "movement")
         except OSError:
             print("Fejl! kunne ikke sende movement data")
         sleep(.5)
-        motion = False
 
 
     niveau = lydstyrke()

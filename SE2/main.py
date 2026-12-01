@@ -4,7 +4,7 @@ import network
 from time import sleep
 from MPU_Data import mpu_loop, impacts, lock
 from BMP_Data import bmp_loop, pressure_history
-from logic import pressure_change
+from logic import pressure_change, is_fall
 
 FALL_PA = 6         # så mange Pa skal trykket stige før det tæller som et fald
 BEFORE_COUNT = 3    # antal målinger fra før stødet vi sammenligner med
@@ -40,19 +40,17 @@ while True:
 
         change = pressure_change(before, after)
         print("Pressure change:", change, "Pa")
-        # Lavere højde giver højere tryk
-        if change > FALL_PA:
+        # Lavere højde giver højere tryk. is_fall() klarer også None (ingen målinger endnu)
+        if is_fall(change, FALL_PA):
             print("FALL!")
-            try:
-                print("Sendt:", e.send(peer, "fald"))
-            except OSError:
-                print("busy4")
+            besked = "fald"
         else:
             print("Kun stød, ikke noget fald")
-            try:
-                print("Sendt:", e.send(peer, "stod"))
-            except OSError:
-                print("busy5")
+            besked = "stod"
+        try:
+            e.send(peer, besked)
+        except OSError:
+            print("Fejl! kunne ikke sende", besked)
 
         impacts.clear()  # glemmer de stød der kom mens vi ventede
 
