@@ -1,5 +1,5 @@
 """
-SE1 Er en ESP32 med to sensorer tilkoblet: PIR og lydsensor. Den sender data til SE2 via ESP-NOW. til en peer som er AE2
+SE1 Er en ESP32 med to sensorer tilkoblet: PIR og lydsensor. Den sender data til AE2 via ESP-NOW. til en peer som er AE2
 """
 
 
@@ -24,9 +24,6 @@ e.add_peer(peer)
 """
 Fejlmeddelser: hvis ESP-NOW ikke kan sende data. Det sker, hvis modtageren er optaget med at sende data.
 """
-busy1 = "Fejl! kunne ikke sende movement data"
-busy2 = "Fejl! kunne ikke sende no movement data"
-busy3 = "Fejl! kunne ikke sende noise data"
 
 """
 Sensorer:
@@ -72,12 +69,8 @@ while True:
         try:
             e.send(peer, "movement")
         except OSError:
-            print(busy1)
-        sleep(1)
-        try:
-            e.send(peer, "no movement")
-        except OSError:
-            print(busy2)
+            print("Fejl! kunne ikke sende movement data")
+        sleep(.5)
         motion = False
 
 
@@ -88,6 +81,6 @@ while True:
         try:
             e.send(peer, "noise")
         except OSError:
-            print(busy3)
+            print("Fejl! kunne ikke sende noise data")
         sleep(1)
 

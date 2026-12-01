@@ -1,6 +1,5 @@
 from machine import Pin, ADC, SPI
 from time import sleep_ms, ticks_ms, ticks_diff
-import time
 import os
 import _thread
 import network
@@ -66,7 +65,7 @@ e.active(True)
 def espnow_loop():
     global sidste_bevaegelse, sidste_lyd, sidste_fald, sidste_stod, fald_afventer
     while True:
-        host, msg = e.recv()
+        msg = e.recv()
         if msg:
             tekst = msg.decode().strip()
             print("modtaget", tekst,)
@@ -187,4 +186,4 @@ while True:
     elif bevaegelse or lyd or tryk or fald or stod:
         status_afventer = b"STATUS:" + message.encode()
 
-    time.sleep(10)
+    sleep_ms(7000)

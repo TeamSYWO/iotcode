@@ -75,23 +75,6 @@ def parse_status(tekst):
     return data
 
 
-def test_log():
-    """Falsk fald-forløb UDEN radio - tester at USB -> PC -> log.json virker."""
-    print("TEST: sender falske hændelser...")
-    sleep(2)  # giv PC'en tid til at åbne porten
-    log("TEST_PAKKE", "FALD")
-    sleep(1)
-    log("TEST_ALARM_START")
-    sleep(1)
-    log("TEST_PAKKE", "CANCEL_TEST")
-    sleep(1)
-    log("TEST_ALARM_STOP", "CANCEL_TEST")
-    print("TEST: færdig")
-
-
-# ============================================================
-#test_log()   # <-- TEST: udkommentér denne linje, når test er slut
-# ============================================================
 
 print("Server klar.")
 

@@ -54,14 +54,6 @@ def start_radio():
 radio = start_radio()
 
 
-def vis_chip(hvornaar):
-    """DEBUG: prints the LoRa chip's mode register (0x01) and version register (0x42).
-    OK:              mode 0x8? (top bit = LoRa mode), version 0x12
-    Chip was reset:  mode 0x09, version 0x12  (chip lost its setup)
-    No answer:       mode 0x00 or 0xff, version not 0x12  (wiring/SPI problem)"""
-    mode = radio._read_u8(0x01)
-    version = radio._read_u8(0x42)
-    print("LoRa chip", hvornaar, "- mode: 0x%02x  version: 0x%02x" % (mode, version))
 
 #INA konfiguration
 INA_ADDR = 0x40        # standardadresse for INA219 (A0 og A1 ikke loddet)
@@ -140,7 +132,6 @@ while True:
         sleep(0.05)          # let the 3.3 V rail settle after the beep before using the radio
         # Only the first send after a chip restart works reliably, so restart the
         # LoRa chip right before every cancel. (Debug: show the chip state first.)
-        vis_chip("before cancel")
         radio = start_radio()
         # Tried up to 5 times (about 4 sec.). If the server never answers we do NOT
         # get stuck here: the server keeps sending ALARM, so the buzzer starts again
@@ -150,7 +141,6 @@ while True:
             print("Cancel delivered after", ticks_ms() - start, "ms")
         else:
             print("No ACK after", ticks_ms() - start, "ms - press the button again")
-            vis_chip("after failed cancel")
             radio = start_radio()   # make sure the next ALARM can be heard
         # Wait for button release (debounce)
         while not button.value():
