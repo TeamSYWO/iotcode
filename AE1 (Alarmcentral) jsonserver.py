@@ -58,7 +58,7 @@ def check_radio():
 
 
 def log(event, data=""):
-    """Sender en hændelse som én JSON-linje over USB til PC'en (getdata.py)."""
+    """Sender en hændelse som én JSON-linje over USB til PC'en (serial_to_db.py)."""
     print(json.dumps({"event": event, "data": data}))
 
 
